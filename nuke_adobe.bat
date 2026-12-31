@@ -4,7 +4,7 @@
 :: Repository: https://github.com/adamm285-dev/NukeAdobe
 :: License: MIT
 :: ==============================================================================
-setlocal EnableDelayedExpansion
+setlocal
 
 :: 1. Administrative Privilege Verification
 net session >nul 2>&1
@@ -23,10 +23,10 @@ color 0C
 echo.
 echo  ============================================================================
 echo   _   _ _   _ _  _______     _    ____   ___  ____  _____ 
-echo  ^| \ ^| ^| ^| ^| ^| ^|/ / ____^|   / \  ^|  _ \ / _ \| __ )| ____^|
-echo  ^|  \^| ^| ^| ^| ^| ' /^|  _|    / _ \ ^| ^| ^| ^| ^| ^| ^|  _ \^|  _|  
-echo  ^| ^|\  ^| ^|_^| ^| . \^| ^|___  / ___ \| |_| | |_| | |_) ^| ^|___ 
-echo  ^|_^| \_\^|___/^|_^|\_\_____^|/_/   \_\____/ \___/|____/^|_____^|
+echo  ^| \ ^| ^| ^| ^| ^| ^|/ / ____^|   / \  ^|  _ \ / _ \^| __ )^| ____^|
+echo  ^|  \^| ^| ^| ^| ^| ' /^|  _^|    / _ \ ^| ^| ^| ^| ^| ^| ^|  _ \^|  _^|  
+echo  ^| ^|\  ^| ^|_^| ^| . \^| ^|___  / ___ \^| ^|_^| ^| ^|_^| ^| ^|_) ^| ^|___ 
+echo  ^|_^| \_\^|___/^|_^|\_\_____^|/_/   \_\____/ \___/^|____/^|_____^|
 echo.
 echo          TOTAL NUCLEAR ADOBE PERSISTENCE CLEANER ^& IMMUNIZER
 echo  ============================================================================
@@ -56,7 +56,7 @@ echo  ==========================================================================
 echo.
 
 choice /M "Are you 100%% certain you want to permanently NUKE all Adobe components"
-if errorlevel 2 (
+if "%errorlevel%" neq "1" (
     echo.
     echo [ABORTED] Operation cancelled by user. Zero changes were made.
     pause
@@ -67,10 +67,10 @@ echo.
 echo ==============================================================================
 echo [Phase 1/6] Force-Terminating All Creative Apps, Background Tree & Telemetry...
 echo ==============================================================================
-set PROCESSES=Photoshop.exe "Adobe Premiere Pro.exe" Premiere.exe Illustrator.exe AfterFX.exe Acrobat.exe AcroCEF.exe "Adobe InDesign.exe" InDesign.exe "Adobe Media Encoder.exe" AME.exe Lightroom.exe Audition.exe "Creative Cloud.exe" "Creative Cloud UI Helper.exe" AGMService.exe AGSService.exe AdobeGCClient.exe agcinvokerutility.exe AdobeCleanUpUtility.exe AdobeNotificationHelper.exe CCXProcess.exe CoreSync.exe PDapp.exe AdobeIPCBroker.exe AAMLauncher.exe LogTransport2.exe "AAM Updates Notifier.exe" "Adobe Application Manager (Updater).exe" CRClient.exe AIDE.dll CoreSyncCustomHook.exe AAMCustomHook.exe AAMLauncherUtil.exe Setup.exe TokenGenerator64.exe PlatformUtil.exe Adobe_Helperx32.exe Adobe_Helperx64.exe CustomHook_Helperx64.exe TokenResolverx64.exe "AAM Registration Notifier.exe" adobe_licutil.exe AASIapp.exe adobe_licensing_helper.exe adobe_lichelper.exe updatercorehelper.exe updaterstartuputility.exe CSDKConfigurator.exe PluginCleanup.exe cai-helper.exe
+set PROCESSES=Photoshop.exe "Adobe Premiere Pro.exe" Premiere.exe Illustrator.exe AfterFX.exe Acrobat.exe AcroCEF.exe "Adobe InDesign.exe" InDesign.exe "Adobe Media Encoder.exe" AME.exe Lightroom.exe Audition.exe "Creative Cloud.exe" "Creative Cloud UI Helper.exe" AGMService.exe AGSService.exe AdobeGCClient.exe agcinvokerutility.exe AdobeCleanUpUtility.exe AdobeNotificationHelper.exe CCXProcess.exe CoreSync.exe PDapp.exe AdobeIPCBroker.exe AAMLauncher.exe LogTransport2.exe "AAM Updates Notifier.exe" "Adobe Application Manager (Updater).exe" CRClient.exe CoreSyncCustomHook.exe AAMCustomHook.exe AAMLauncherUtil.exe TokenGenerator64.exe PlatformUtil.exe Adobe_Helperx32.exe Adobe_Helperx64.exe CustomHook_Helperx64.exe TokenResolverx64.exe "AAM Registration Notifier.exe" adobe_licutil.exe AASIapp.exe adobe_licensing_helper.exe adobe_lichelper.exe updatercorehelper.exe updaterstartuputility.exe CSDKConfigurator.exe PluginCleanup.exe cai-helper.exe
 
 for %%P in (%PROCESSES%) do (
-    taskkill /F /IM %%P /T >nul 2>&1
+    taskkill /F /IM "%%~P" /T >nul 2>&1
 )
 echo   [+] All active and dormant Adobe applications and processes terminated.
 
@@ -80,9 +80,13 @@ echo [Phase 2/6] Deleting Windows Background Services...
 echo ==============================================================================
 set SERVICES=AGMService AGSService AdobeUpdateService AdobeFlashPlayerUpdateSvc AdobeARMservice CCXProcess CoreSync "Adobe Acrobat Update Service"
 for %%S in (%SERVICES%) do (
-    sc stop "%%S" >nul 2>&1
-    sc delete "%%S" >nul 2>&1
-    echo   [-] Service removed: %%S
+    sc query "%%~S" >nul 2>&1
+    if not errorlevel 1 (
+        sc config "%%~S" start= disabled >nul 2>&1
+        sc stop "%%~S" >nul 2>&1
+        sc delete "%%~S" >nul 2>&1
+        echo   [-] Service removed: %%~S
+    )
 )
 
 echo.
@@ -90,8 +94,8 @@ echo ===========================================================================
 echo [Phase 3/6] Purging Resurrecting Task Scheduler Triggers...
 echo ==============================================================================
 for /f "tokens=1 delims=," %%T in ('schtasks /query /fo csv /nh 2^>nul ^| findstr /i "Adobe"') do (
-    schtasks /delete /tn %%T /f >nul 2>&1
-    echo   [-] Task deleted: %%T
+    schtasks /delete /tn "%%~T" /f >nul 2>&1
+    if not errorlevel 1 echo   [-] Task deleted: %%~T
 )
 
 echo.
@@ -101,9 +105,14 @@ echo ===========================================================================
 set ROOT_DIRS="C:\Program Files\Adobe" "C:\Program Files (x86)\Adobe" "C:\Program Files\Common Files\Adobe" "C:\Program Files (x86)\Common Files\Adobe" "%LOCALAPPDATA%\Adobe" "%APPDATA%\Adobe" "%PROGRAMDATA%\Adobe"
 
 for %%D in (%ROOT_DIRS%) do (
-    if exist %%D (
-        rmdir /s /q %%D >nul 2>&1
-        echo   [-] Nuked directory tree: %%D
+    if exist "%%~D" (
+        attrib -R -S -H "%%~D\*" /S /D >nul 2>&1
+        rmdir /s /q "%%~D" >nul 2>&1
+        if not exist "%%~D" (
+            echo   [-] Nuked directory tree: %%~D
+        ) else (
+            echo   [!] Partial removal - files in use or protected: %%~D
+        )
     )
 )
 
@@ -118,10 +127,10 @@ if not exist "C:\Program Files\Common Files\Adobe" mkdir "C:\Program Files\Commo
 set IMMUNIZATIONS="C:\Program Files (x86)\Common Files\Adobe\AdobeGCClient" "C:\Program Files (x86)\Common Files\Adobe\ARM" "C:\Program Files\Common Files\Adobe\AdobeGCClient"
 
 for %%I in (%IMMUNIZATIONS%) do (
-    if not exist %%I (
-        type nul > %%I 2>nul
-        attrib +R +S +H %%I 2>nul
-        echo   [*] Immunization shield active: %%I
+    if not exist "%%~I" (
+        type nul > "%%~I" 2>nul
+        attrib +R +S +H "%%~I" 2>nul
+        if exist "%%~I" echo   [*] Immunization shield active: %%~I
     )
 )
 
@@ -140,6 +149,8 @@ for /f "tokens=*" %%K in ('reg query "HKLM\SOFTWARE\WOW6432Node\Microsoft\Window
     reg delete "%%K" /f >nul 2>&1
 )
 echo   [-] Registry keys and uninstall references purged.
+ipconfig /flushdns >nul 2>&1
+echo   [+] DNS resolver cache flushed.
 
 color 0A
 echo.

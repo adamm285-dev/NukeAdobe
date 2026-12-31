@@ -217,6 +217,28 @@ In both Windows NTFS and macOS HFS+/APFS, an operating system cannot create a di
 
 ---
 
+## Removing Immunization Shields (Rollback)
+
+If you ever need to reinstall Adobe software later, remove the immutable shield files created in Phase 5/4:
+
+### Windows (Administrator Command Prompt)
+```cmd
+attrib -R -S -H "C:\Program Files (x86)\Common Files\Adobe\AdobeGCClient"
+del /F "C:\Program Files (x86)\Common Files\Adobe\AdobeGCClient"
+attrib -R -S -H "C:\Program Files (x86)\Common Files\Adobe\ARM"
+del /F "C:\Program Files (x86)\Common Files\Adobe\ARM"
+attrib -R -S -H "C:\Program Files\Common Files\Adobe\AdobeGCClient"
+del /F "C:\Program Files\Common Files\Adobe\AdobeGCClient"
+```
+
+### macOS (Terminal)
+```bash
+sudo chflags nouchg "/Library/Application Support/Adobe/AdobeGCClient"
+sudo rm -f "/Library/Application Support/Adobe/AdobeGCClient"
+```
+
+---
+
 ## Executive Summary & System Verification
 
 <p align="center">
