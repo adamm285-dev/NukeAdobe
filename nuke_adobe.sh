@@ -19,7 +19,12 @@ fi
 
 # Detect actual invoking user (to correctly resolve user-level Library paths when run via sudo)
 REAL_USER="${SUDO_USER:-$USER}"
-USER_HOME=$(eval echo "~$REAL_USER")
+USER_HOME="$(dscl . -read "/Users/$REAL_USER" NFSHomeDirectory 2>/dev/null | sed 's/^NFSHomeDirectory: //')"
+if [ -z "$USER_HOME" ] || [ "$USER_HOME" = "/" ] || [ ! -d "$USER_HOME" ]; then
+  echo "[ERROR] Unable to safely resolve home directory for user '$REAL_USER'."
+  exit 1
+fi
+USER_UID="$(id -u "$REAL_USER" 2>/dev/null)"
 
 echo ""
 echo " ============================================================================"
@@ -65,17 +70,28 @@ echo ""
 echo "=============================================================================="
 echo "[Phase 1/5] Unloading LaunchDaemons and LaunchAgents..."
 echo "=============================================================================="
-PLISTS=(
-  /Library/LaunchDaemons/com.adobe.*
-  /Library/LaunchAgents/com.adobe.*
-  "$USER_HOME/Library/LaunchAgents/com.adobe.*"
-)
+shopt -s nullglob
 
-for plist in "${PLISTS[@]}"; do
+DAEMON_PLISTS=(/Library/LaunchDaemons/com.adobe.*)
+for plist in "${DAEMON_PLISTS[@]}"; do
   if [ -f "$plist" ]; then
-    launchctl bootout system "$plist" 2>/dev/null || launchctl unload "$plist" 2>/dev/null
+    launchctl bootout system "$plist" 2>/dev/null || launchctl unload -w "$plist" 2>/dev/null
     rm -f "$plist"
-    echo "  [-] Removed and unloaded: $plist"
+    echo "  [-] Removed and unloaded daemon: $plist"
+  fi
+done
+
+AGENT_PLISTS=(
+  /Library/LaunchAgents/com.adobe.*
+  "$USER_HOME/Library/LaunchAgents/"com.adobe.*
+)
+for plist in "${AGENT_PLISTS[@]}"; do
+  if [ -f "$plist" ]; then
+    if [ -n "$USER_UID" ]; then
+      launchctl bootout "gui/$USER_UID" "$plist" 2>/dev/null || launchctl asuser "$USER_UID" launchctl unload -w "$plist" 2>/dev/null
+    fi
+    rm -f "$plist"
+    echo "  [-] Removed and unloaded agent: $plist"
   fi
 done
 
@@ -84,15 +100,18 @@ echo "==========================================================================
 echo "[Phase 2/5] Terminating All Adobe Apps & Daemon Process Tree..."
 echo "=============================================================================="
 ADOBE_PROCS=(
-  "Adobe Photoshop" "Adobe Premiere Pro" "Adobe Illustrator" "Adobe InDesign" \
-  "Adobe After Effects" "Adobe Acrobat" "Creative Cloud" "Creative Cloud UI Helper" \
-  "AdobeGCClient" "AGSService" "AGMService" "Adobe Desktop Service" \
-  "Core Sync" "CCXProcess" "AdobeCRDaemon" "AdobeIPCBroker" \
+  "Adobe Photoshop" "Adobe Premiere Pro" "Adobe Illustrator" "Adobe InDesign"
+  "Adobe After Effects" "Adobe Acrobat" "Creative Cloud" "Creative Cloud UI Helper"
+  "AdobeGCClient" "AGSService" "AGMService" "Adobe Desktop Service"
+  "Core Sync" "CCXProcess" "AdobeCRDaemon" "AdobeIPCBroker"
   "com.adobe.acc.installer" "LogTransport2" "AcroCEF"
 )
 
 for proc in "${ADOBE_PROCS[@]}"; do
-  killall "$proc" 2>/dev/null && echo "  [+] Terminated process: $proc"
+  if killall -TERM "$proc" 2>/dev/null; then
+    killall -9 "$proc" 2>/dev/null || true
+    echo "  [+] Terminated process: $proc"
+  fi
 done
 
 echo ""
@@ -100,22 +119,29 @@ echo "==========================================================================
 echo "[Phase 3/5] Wiping All Application Bundles, Caches & Data Trees..."
 echo "=============================================================================="
 DIRS=(
-  "/Applications/Adobe*"
-  "/Applications/Utilities/Adobe*"
+  /Applications/Adobe*
+  /Applications/Utilities/Adobe*
   "/Library/Application Support/Adobe"
   "/Library/Application Support/AdobeGCClient"
-  "/Library/PrivilegedHelperTools/com.adobe.*"
+  /Library/PrivilegedHelperTools/com.adobe.*
   "$USER_HOME/Library/Application Support/Adobe"
   "$USER_HOME/Library/Application Support/AdobeGCClient"
-  "$USER_HOME/Library/Caches/com.adobe.*"
+  "$USER_HOME/Library/Caches/"com.adobe.*
   "$USER_HOME/Library/Caches/Adobe"
-  "$USER_HOME/Library/Preferences/com.adobe.*"
+  "$USER_HOME/Library/Preferences/"com.adobe.*
 )
+
+if [ -e "/Library/Application Support/Adobe/AdobeGCClient" ]; then
+  chflags nouchg "/Library/Application Support/Adobe/AdobeGCClient" 2>/dev/null
+fi
 
 for dir in "${DIRS[@]}"; do
   if [ -e "$dir" ]; then
-    rm -rf "$dir" 2>/dev/null
-    echo "  [-] Purged: $dir"
+    if rm -rf "$dir" 2>/dev/null; then
+      echo "  [-] Purged: $dir"
+    else
+      echo "  [!] Failed to purge: $dir"
+    fi
   fi
 done
 
